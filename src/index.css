@@ -1,0 +1,15 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+@layer base{th,td{padding-left:.5rem;padding-right:.5rem}}
+:root{color-scheme:light}
+html,body,#root{height:100%}
+body{margin:0;background:#E6EFEE;color:#0B1D3A;font-family:Inter,'Noto Sans Devanagari',system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #2BA095;outline-offset:2px;border-radius:8px}
+.hc :focus-visible{outline-color:#000}
+.scroll-thin{scrollbar-width:thin}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* accessibility prefs applied on the patient root */
+.hc{--hc:1}.hc .card-b{border-color:#0B1D3A!important}.hc .text-muted{color:#1f2f46!important}
+/* Devanagari needs normal tracking and a little more line height */
+:lang(hi) *,:lang(mr) *{letter-spacing:normal!important}
+:lang(hi),:lang(mr){line-height:1.5}
