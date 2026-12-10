@@ -1,6 +1,6 @@
 // Deterministic routing + verification. The LLM never invents routes: everything shown to a visitor comes from here.
 // Swap-in point: the real Route Planner / Verifier agents return the same Route / Verification shapes.
-import { NODES, EDGES, nodeById, edgeById, assetByEdge } from '../data/hospital'
+import { NODES, EDGES, nodeById, edgeById, assetByEdge } from '../data/hospital.js'
 
 export const FRESH_MS = 90_000
 
@@ -70,6 +70,38 @@ export function findRoutes({ from, to, needs, conditions, max = 3 }) {
 
 /** Independent check of a route, written separately from the planner (the "Verifier agent"). */
 export function verifyRoute(route, needs, conditions, now = Date.now()) {
+  
+  // Reject malformed routes before accessing their segments.
+  const validShape =
+    route &&
+    typeof route.from === 'string' &&
+    typeof route.to === 'string' &&
+    Array.isArray(route.nodes) &&
+    Array.isArray(route.edgeIds) &&
+    route.nodes.length >= 2 &&
+    route.edgeIds.length > 0 &&
+    route.nodes.length === route.edgeIds.length + 1 &&
+    route.nodes.every(id => typeof id === 'string' && nodeById[id]) &&
+    route.edgeIds.every(id => typeof id === 'string' && edgeById[id]) &&
+    route.nodes[0] === route.from &&
+    route.nodes.at(-1) === route.to;
+
+  if (!validShape) {
+    return {
+      verified: false,
+      checks: [
+        {
+          id: 'ck_continuity',
+          ok: false,
+          bad: []
+        }
+      ],
+      ages: [],
+      minWidth: 90,
+      at: now
+    };
+  }
+
   const profile = profileFrom(needs)
   const edges = route.edgeIds.map((id) => edgeById[id])
   const fail = (f) => edges.filter(f).map((e) => e.id)
