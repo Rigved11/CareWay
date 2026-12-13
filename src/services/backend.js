@@ -6,6 +6,8 @@ import S from '../i18n/strings'
 import { seedHistory, seedAudit } from './analyticsSeed'
 import { rosterById } from '../data/staff'
 import { findRoutes, verifyRoute } from '../engine/routing'
+import { parseIntent, toLegacyIntent } from './intent/agent.js'
+import { buildDirectory } from './intent/directory.js'
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const rid = (n = 4) => Array.from({ length: n }, () => '0123456789ABCDEF'[Math.floor(Math.random() * 16)]).join('')
@@ -224,37 +226,19 @@ if (typeof window !== 'undefined' && !window.__cwHeartbeat) {
 }
 
 // ---------- agents ----------
-const KW = {
-  dest: {
-    ortho: ['ortho', 'bone', 'fracture', 'हड्डी', 'अस्थि', 'ऑर्थो', 'ऑर्थोपेडिक'],
-    radio: ['x-ray', 'xray', 'x ray', 'mri', 'radiology', 'scan', ' ct', 'एक्स-रे', 'एक्सरे', 'एक्स रे', 'रेडियोलॉजी', 'रेडिओलॉजी', 'स्कैन', 'स्कॅन'],
-    pharm: ['pharmacy', 'medicine', 'chemist', 'दवा', 'दवाई', 'फार्मेसी', 'फार्मसी', 'औषध'],
-    rec: ['reception', 'billing', 'bill', 'payment', 'रिसेप्शन', 'बिलिंग', 'बिल'],
-    cas: ['casualty', 'कैज़ुअल्टी', 'कैजुअल्टी', 'कॅज्युअल्टी'],
-  },
-  needs: {
-    wheelchair: ['wheelchair', 'wheel chair', 'व्हीलचेयर', 'व्हील चेयर', 'व्हीलचेअर', 'व्हील चेअर'],
-    walker: ['walker', 'crutch', 'walking stick', 'वॉकर', 'बैसाखी', 'कुबड्या', 'काठी'],
-    rest: ['tire', 'tired', 'rest', 'sit down', 'थक', 'आराम', 'थकतो', 'दमतो', 'विश्रांती'],
-    stepFree: ['no stairs', 'step-free', 'step free', 'without stairs', 'सीढ़ी', 'पायऱ्या', 'पायऱ्यां'],
-  },
-  urgent: ['emergency', 'accident', 'chest pain', 'bleeding', 'आपात', 'आपातकाल', 'आणीबाणी', 'अपघात', 'खून', 'रक्त'],
-}
-const has = (text, words) => words.some((w) => text.includes(w))
-
 export const agents = {
   intent: {
-    /** Intent agent: free text (EN/HI/MR) -> structured selection. Replace with the LLM call; keep the return shape. */
-    async parse({ text }) {
+    /**
+     * Intent agent: free text (EN/HI/MR) -> structured selection.
+     * Phase 1: improved keyword engine in src/services/intent/ (no AI, no API key).
+     * Phase 2: pass a `provider` to parseIntent() here (or call the server) to add the LLM.
+     * The return shape is unchanged: { destination, needs, urgent, confidence }.
+     */
+    async parse({ text, lang }) {
       await wait(650)
-      const s = ` ${text.toLowerCase()} `
-      const on = (k) => destById[k] && destById[k].enabled !== false
-      const custom = state.directory.filter((d) => d.custom && d.enabled).find((d) => (S[d.nameKey] || []).some((n) => n && s.includes(n.toLowerCase())))
-      const destination = Object.keys(KW.dest).find((k) => on(k) && has(s, KW.dest[k])) || custom?.id || null
-      const needs = {}
-      for (const k in KW.needs) if (has(s, KW.needs[k])) needs[k] = true
-      const urgent = has(s, KW.urgent)
-      return { destination, needs, urgent, confidence: destination ? 0.9 : 0.2 }
+      const directory = buildDirectory(state.directory, S) // live directory: admin edits are respected
+      const result = await parseIntent({ text, lang, directory })
+      return toLegacyIntent(result)
     },
   },
   planner: {
